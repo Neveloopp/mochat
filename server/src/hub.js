@@ -68,7 +68,7 @@ const handlers = {
       for (const item of accepted) enqueue(item.to, userId, chatId, id, item.kind, item.body, at)
     })
     for (const item of envelopes) {
-      if (item.kind === 0 && item.to !== userId && members.has(item.to) && isBot(item.to) && item.body?.length <= 200_000) bots(item.to, userId, chatId, (body => body.enc ? { sealed: body.enc } : { message: body })(JSON.parse(item.body)))
+      if (item.kind === 0 && item.to !== userId && members.has(item.to) && isBot(item.to) && item.body?.length <= 200_000) bots(item.to, userId, chatId, (body => ({ id, ...(body.enc ? { sealed: body.enc } : { message: body }) }))(JSON.parse(item.body)))
     }
     push(userId, { op: 'sent', id, at })
   },

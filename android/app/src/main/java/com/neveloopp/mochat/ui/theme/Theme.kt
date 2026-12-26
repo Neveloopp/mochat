@@ -66,9 +66,10 @@ object Ink {
     var Soft by mutableStateOf(Color(0xFF8E8E93))
     private var prefs: android.content.SharedPreferences? = null
 
-    fun shadersOn() = prefs?.getBoolean("shaders", false) == true
+    fun shadersOn() = prefs?.getBoolean("shaders2", true) != false
+    var Problem by mutableStateOf("")
     fun setShaders(value: Boolean) {
-        prefs?.edit()?.putBoolean("shaders", value)?.commit()
+        prefs?.edit()?.putBoolean("shaders2", value)?.commit()
         use(selected)
     }
 
@@ -115,6 +116,15 @@ object Ink {
         Corner = look.corner
         Dim = look.dim
         LiquidBlur = (look.glass?.optDouble("blur", 7.0) ?: 7.0).toFloat().coerceIn(0.1f, 40f)
+        val problems = mutableListOf<String>()
+        val has = look.shader != null || look.shaders.isNotEmpty()
+        if (has && !shadersOn()) problems.add("Este tema trae shaders pero están apagados")
+        if (has && android.os.Build.VERSION.SDK_INT < 33) problems.add("Los shaders necesitan Android 13")
+        (look.shaders + listOfNotNull(look.shader?.let { "barra" to it })).forEach { (zone, file) ->
+            runCatching { Shaders.compile(file.readText()) }.onFailure { problems.add("$zone: ${it.message?.take(200)}") }
+        }
+        if (look.folder != null && !has) problems.add("Este tema no declara ningún shader (glass o shaders en manifest.json)")
+        Problem = problems.joinToString("\n")
         Effects = if (!shadersOn()) emptyMap() else look.shaders.mapNotNull { (key, file) -> runCatching { Shaders.compile(file.readText()) }.getOrNull()?.let { key to it } }.toMap()
         Liquid = look.shader?.takeIf { shadersOn() }?.let { runCatching { Shaders.load(it.readText(), look.glass, Field) }.getOrNull() }
         Wallpaper = look.wallpaper?.let { file ->

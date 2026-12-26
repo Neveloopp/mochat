@@ -25,6 +25,7 @@ function say(bot, chatId, text, ui, sealed, target) {
   ensure(!ui || JSON.stringify(ui).length <= 30000, 'ui demasiado grande')
   const id = uuid()
   ensure(!sealed || JSON.stringify(sealed).length <= 200000, 'sealed demasiado grande')
+  ensure(sealed || !one('SELECT key FROM bots WHERE user_id = ?', bot)?.key, 'Este bot usa cifrado: el mensaje debe ir sellado')
   const createdAt = Date.now()
   const pack = content => JSON.stringify({ v: 1, id, chatId, type: target ? 'bot_edit' : 'text', ...(target && { target: String(target) }), content, createdAt })
   for (const row of all('SELECT user_id AS id FROM members WHERE chat_id = ? AND user_id <> ?', chatId, bot)) {

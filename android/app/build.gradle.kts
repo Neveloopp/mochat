@@ -14,8 +14,8 @@ android {
         applicationId = "com.neveloopp.mochat"
         minSdk = 28
         targetSdk = 36
-        versionCode = 22
-        versionName = "1.19.0-beta"
+        versionCode = 23
+        versionName = "1.20.0-beta"
         buildConfigField("String", "SERVER_URL", "\"${System.getenv("MOCHAT_SERVER_URL") ?: ""}\"")
         ndk { abiFilters += listOf("arm64-v8a", "armeabi-v7a", "x86_64") }
     }

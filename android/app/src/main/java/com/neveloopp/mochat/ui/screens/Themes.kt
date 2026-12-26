@@ -72,6 +72,7 @@ fun ThemePicker() {
             PillButton("Importar zip", Modifier.weight(1f), primary = false) { importer.launch(arrayOf("application/zip", "application/octet-stream")) }
         }
         var shaders by remember { mutableStateOf(Ink.shadersOn()) }
+        if (Ink.Problem.isNotEmpty()) Text(Ink.Problem, Modifier.padding(14.dp), color = Ink.Soft, style = MaterialTheme.typography.bodySmall)
         Entry("Shaders (Android 13 o superior)", trailing = { AppSwitch(shaders) { shaders = !shaders; Ink.setShaders(shaders) } })
     }
     menu?.let { look ->
