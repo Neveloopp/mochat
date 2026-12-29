@@ -54,7 +54,7 @@ fun Avatar(name: String, color: Int, picture: String?, size: Dp, modifier: Modif
     val tint = Ink.tint(color)
     Box(modifier.size(size)) {
         Box(
-            Modifier.fillMaxSize().clip(CircleShape).background(Brush.linearGradient(listOf(tint, lerp(tint, Color.Black, 0.55f)))),
+            Modifier.fillMaxSize().clip(CircleShape).background(Brush.linearGradient(listOf(tint, lerp(tint, Ink.Black, 0.55f)))),
             contentAlignment = Alignment.Center,
         ) {
             if (bitmap != null) {
@@ -81,7 +81,7 @@ fun Avatar(name: String, color: Int, picture: String?, size: Dp, modifier: Modif
 fun CircleButton(icon: ImageVector, label: String, modifier: Modifier = Modifier, filled: Boolean = false, size: Dp = 42.dp, onClick: () -> Unit) {
     Box(
         modifier.size(size).press3D(pressedScale = 0.9f).clip(CircleShape)
-            .background(if (filled) Ink.Primary else Color.White.copy(alpha = 0.1f))
+            .background(if (filled) Ink.Primary else Ink.White.copy(alpha = 0.1f))
             .tap(onClick = onClick),
         contentAlignment = Alignment.Center,
     ) {
@@ -97,7 +97,7 @@ fun PillButton(text: String, modifier: Modifier = Modifier, primary: Boolean = t
     val background = when {
         danger -> Ink.Danger.copy(alpha = 0.16f)
         primary -> Ink.Primary
-        else -> Color.White.copy(alpha = 0.1f)
+        else -> Ink.White.copy(alpha = 0.1f)
     }
     val content = when {
         danger -> Ink.Danger
@@ -215,8 +215,8 @@ fun Entry(
             leading()
             Spacer(Modifier.width(14.dp))
         } else if (icon != null) {
-            Box(Modifier.size(34.dp).clip(CircleShape).background(if (danger) Ink.Danger else Color(0xFFE5E5EA)), contentAlignment = Alignment.Center) {
-                Icon(icon, null, tint = Color(0xFF1C1C1E), modifier = Modifier.size(18.dp))
+            Box(Modifier.size(34.dp).clip(CircleShape).background(if (danger) Ink.Danger else Ink.Primary), contentAlignment = Alignment.Center) {
+                Icon(icon, null, tint = Ink.Black, modifier = Modifier.size(18.dp))
             }
             Spacer(Modifier.width(14.dp))
         }
@@ -239,7 +239,7 @@ fun Sheet(onDismiss: () -> Unit, content: @Composable ColumnScope.() -> Unit) {
         shape = RoundedCornerShape(topStart = 32.dp, topEnd = 32.dp),
         sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
         dragHandle = {
-            Box(Modifier.padding(vertical = 12.dp).size(120.dp, 5.dp).clip(CircleShape).background(Color.White.copy(alpha = 0.3f)))
+            Box(Modifier.padding(vertical = 12.dp).size(120.dp, 5.dp).clip(CircleShape).background(Ink.White.copy(alpha = 0.3f)))
         },
     ) {
         Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp).padding(bottom = 18.dp).imePadding(), content = content)

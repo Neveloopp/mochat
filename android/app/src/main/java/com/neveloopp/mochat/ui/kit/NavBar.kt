@@ -1,5 +1,6 @@
 package com.neveloopp.mochat.ui.kit
 
+import androidx.compose.foundation.layout.Column
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.spring
 import androidx.compose.foundation.border
@@ -62,7 +63,7 @@ fun NavBar(icons: List<ImageVector>, selected: Int, backdrop: Backdrop, onPick: 
             .press3D(maxTilt = 4f, pressedScale = 0.985f)
             .clip(CircleShape)
             .glass(backdrop, liquid = true)
-            .border(0.6.dp, Color.White.copy(alpha = 0.07f), CircleShape),
+            .border(0.6.dp, Ink.White.copy(alpha = 0.07f), CircleShape),
     ) {
         Row(
             Modifier
@@ -76,7 +77,7 @@ fun NavBar(icons: List<ImageVector>, selected: Int, backdrop: Backdrop, onPick: 
                     val width = (pill.end.value + 1f) * slot - 2.dp.toPx() + grow - left
                     val height = size.height - top * 2f
                     drawRoundRect(
-                        Color.White.copy(alpha = 0.1f * (1f + 0.7f * pill.lift.value)),
+                        Ink.White.copy(alpha = 0.1f * (1f + 0.7f * pill.lift.value)),
                         Offset(left, top),
                         Size(width, height),
                         CornerRadius(height / 2f),
@@ -117,6 +118,7 @@ fun NavBar(icons: List<ImageVector>, selected: Int, backdrop: Backdrop, onPick: 
                 Box(Modifier.weight(1f), contentAlignment = Alignment.Center) {
                     val middle = (pill.start.value + pill.end.value) / 2f
                     val lit = (1f - abs(middle - index)).coerceIn(0f, 1f)
+                    Column(horizontalAlignment = Alignment.CenterHorizontally) {
                     Icon(
                         icon,
                         contentDescription = null,
@@ -126,6 +128,8 @@ fun NavBar(icons: List<ImageVector>, selected: Int, backdrop: Backdrop, onPick: 
                             scaleY = 1f + 0.08f * lit
                         },
                     )
+                        androidx.compose.material3.Text(listOf("Chats", "Grupos", "Contactos", "Ajustes").getOrElse(index) { "" }, color = lerp(Ink.Soft, Ink.White, lit), style = androidx.compose.material3.MaterialTheme.typography.labelSmall)
+                    }
                 }
             }
         }

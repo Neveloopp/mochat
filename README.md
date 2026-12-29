@@ -9,6 +9,6 @@ Mensajería para Android (Kotlin, Jetpack Compose, Signal Protocol) con backend 
 
 ## Bots
 Se crean con @botfather. Librerías: https://github.com/Neveloopp/mochat-bots
-Los chats con bots solo van cifrados si el bot usa el SDK de Node; las claves son fijas y el servidor las reparte. BotFather no cifra.
+Los chats con bots van cifrados con Signal (librería mochat-bots 0.3.0). BotFather es el propio servidor y no cifra.
 
-Estado: versión 1.20.0-beta, con muchas funciones sin probar en teléfonos.
+Estado: 1.27.0-beta. Incluye temas, estados, stickers, bots con Signal, grupos y llamadas 1 a 1 (solo STUN, sin TURN). Muchas funciones sin probar en teléfonos.

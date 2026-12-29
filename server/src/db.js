@@ -43,6 +43,12 @@ const prepare = sql => cache.get(sql) || cache.set(sql, db.prepare(sql)).get(sql
 
 try { db.exec("ALTER TABLE users ADD COLUMN extra TEXT NOT NULL DEFAULT '{}'") } catch {}
 
+try { db.exec("ALTER TABLE chats ADD COLUMN banner TEXT NOT NULL DEFAULT ''") } catch {}
+try { db.exec("ALTER TABLE chats ADD COLUMN settings TEXT NOT NULL DEFAULT '{}'") } catch {}
+
+try { db.exec('ALTER TABLE chats ADD COLUMN invite TEXT') } catch {}
+db.exec('CREATE TABLE IF NOT EXISTS join_requests(chat_id TEXT NOT NULL, user_id TEXT NOT NULL, PRIMARY KEY(chat_id, user_id))')
+
 export const one = (sql, ...args) => prepare(sql).get(...args)
 export const all = (sql, ...args) => prepare(sql).all(...args)
 export const run = (sql, ...args) => prepare(sql).run(...args)

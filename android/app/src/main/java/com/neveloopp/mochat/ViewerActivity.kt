@@ -1,5 +1,8 @@
 package com.neveloopp.mochat
 
+import com.neveloopp.mochat.ui.theme.Ink
+import androidx.compose.material3.Text
+import androidx.compose.material3.MaterialTheme
 import android.content.ContentValues
 import android.os.Build
 import android.os.Bundle
@@ -81,21 +84,39 @@ private fun Viewer(file: File, video: Boolean, onSave: (() -> Unit)?, onClose: (
         zoom = (zoom * factor).coerceIn(1f, 5f)
         shift = if (zoom == 1f) Offset.Zero else shift + pan
     }
-    Box(Modifier.fillMaxSize().background(Ink.Black)) {
-        val content = Modifier.fillMaxSize().transformable(gestures, enabled = !video).graphicsLayer {
-            alpha = enter.value.coerceIn(0f, 1f)
-            scaleX = (0.92f + 0.08f * enter.value) * zoom
-            scaleY = scaleX
-            translationX = shift.x
-            translationY = shift.y
-        }
-        if (video) Player(file, content) else {
-            val picture = remember { runCatching { ImageDecoder.decodeBitmap(ImageDecoder.createSource(file)).asImageBitmap() }.getOrNull() }
-            picture?.let { Image(it, null, content, contentScale = ContentScale.Fit) }
-        }
-        Row(Modifier.statusBarsPadding().padding(12.dp).fillMaxWidth(), Arrangement.SpaceBetween) {
+    val repository = (LocalContext.current.applicationContext as MochatApp).repository
+    val message = remember { repository.messages.value.firstOrNull { it.content.toString().contains(file.nameWithoutExtension) && !it.content.optBoolean("once") } }
+    val sender = remember { repository.conversations.value.flatMap { it.chat.members }.firstOrNull { it.id == message?.senderId }?.name.orEmpty() }
+    var reply by remember { mutableStateOf("") }
+    Column(Modifier.fillMaxSize().background(Ink.Black).statusBarsPadding().navigationBarsPadding().imePadding()) {
+        Row(Modifier.fillMaxWidth().background(Ink.Sheet).padding(10.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             BackButton(onClose)
+            Column(Modifier.weight(1f)) {
+                Text(if (message?.senderId == repository.me) "Tú" else sender, color = Ink.White, style = MaterialTheme.typography.titleMedium, maxLines = 1)
+                message?.let { Text(java.text.SimpleDateFormat("d MMM, h:mm a", java.util.Locale.getDefault()).format(java.util.Date(it.createdAt)), color = Ink.Soft, style = MaterialTheme.typography.bodySmall) }
+            }
             onSave?.let { CircleButton(Icons.Rounded.Download, "Guardar en galería", onClick = it) }
+        }
+        Box(Modifier.weight(1f).fillMaxWidth().clipToBounds(), Alignment.Center) {
+            val content = Modifier.fillMaxSize().transformable(gestures, enabled = !video).graphicsLayer {
+                alpha = enter.value.coerceIn(0f, 1f)
+                scaleX = (0.92f + 0.08f * enter.value) * zoom
+                scaleY = scaleX
+                translationX = shift.x
+                translationY = shift.y
+            }
+            if (video) Player(file, Modifier.fillMaxSize()) else {
+                val picture = remember { runCatching { ImageDecoder.decodeBitmap(ImageDecoder.createSource(file)).asImageBitmap() }.getOrNull() }
+                picture?.let { Image(it, null, content, contentScale = ContentScale.Fit) }
+            }
+        }
+        message?.let { source ->
+            Row(Modifier.padding(10.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Field(reply, { reply = it }, "Responder", Modifier.weight(1f))
+                if (reply.isBlank()) listOf("❤️", "🥺").forEach { emoji ->
+                    Text(emoji, Modifier.tap { repository.toggleReaction(source, emoji); onClose() }.padding(6.dp), style = MaterialTheme.typography.titleLarge)
+                } else CircleButton(Icons.AutoMirrored.Rounded.Send, "Enviar", filled = true) { repository.sendText(source.chatId, reply.trim(), source.id); onClose() }
+            }
         }
     }
 }
@@ -117,7 +138,7 @@ private fun Player(file: File, modifier: Modifier) {
             { context -> VideoView(context).apply { setVideoPath(file.path); setOnPreparedListener { ready = true }; setOnCompletionListener { playing = false }; view = this } },
             update = { if (playing) it.start() else it.pause() },
         )
-        if (!ready) androidx.compose.material3.Text("Cargando vídeo…", color = Color.White)
+        if (!ready) androidx.compose.material3.Text("Cargando vídeo…", color = Ink.White)
         AnimatedVisibility(!playing, enter = scaleIn() + fadeIn(), exit = scaleOut() + fadeOut()) {
             CircleButton(Icons.Rounded.PlayArrow, "Reproducir", filled = true, size = 64.dp) { playing = true }
         }

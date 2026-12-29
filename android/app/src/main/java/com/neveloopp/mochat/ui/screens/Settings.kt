@@ -35,7 +35,10 @@ fun SettingsPage(repository: Repository, navigator: Navigator, page: String) {
             Text(mapOf("appearance" to "Apariencia", "privacy" to "Privacidad y seguridad", "notifications" to "Notificaciones", "advanced" to "Avanzado")[page].orEmpty(),
                 color = Ink.White, style = MaterialTheme.typography.titleLarge)
         }
-        if (page == "appearance") ThemePicker()
+        if (page == "appearance") {
+            Chips(listOf("Automático", "Oscuro", "Claro"), Ink.Mode, { Ink.chooseMode(it) })
+            ThemePicker()
+        }
         if (page == "privacy") Group {
             val window = (app as android.app.Activity).window
             Entry("Cifrado Signal", icon = Icons.Rounded.Shield, detail = "Activo en todos los chats y grupos")
@@ -48,6 +51,7 @@ fun SettingsPage(repository: Repository, navigator: Navigator, page: String) {
         }
         if (page == "notifications") Group {
             Toggle("Ocultar texto en notificaciones", "hidePreview") {}
+            Toggle("Silenciar sonidos de la app", "noSounds") {}
             Entry("Ocultar el aviso «Mochat activo»", icon = Icons.Rounded.NotificationsOff) {
                 app.startActivity(Intent(Settings.ACTION_CHANNEL_NOTIFICATION_SETTINGS)
                     .putExtra(Settings.EXTRA_APP_PACKAGE, app.packageName).putExtra(Settings.EXTRA_CHANNEL_ID, "link"))

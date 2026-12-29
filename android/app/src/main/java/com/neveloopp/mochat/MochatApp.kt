@@ -17,7 +17,7 @@ class MochatApp : Application() {
     override fun onCreate() {
         super.onCreate()
         Privacy.init(this)
-        com.neveloopp.mochat.crypto.BotCrypto.init(this)
+        Sfx.init(this)
         val previous = Thread.getDefaultUncaughtExceptionHandler()
         Thread.setDefaultUncaughtExceptionHandler { thread, error ->
             runCatching { java.io.File(filesDir, "crash.txt").writeText(error.stackTraceToString().take(8000)) }
@@ -26,6 +26,7 @@ class MochatApp : Application() {
         report()
         com.neveloopp.mochat.ui.theme.Ink.load(this)
         repository = Repository(this)
+        Calls.init(this, repository)
         repository.alert = { chat, title, text -> notifyMessage(this, chat, title, text) }
         MainScope().launch {
             repository.session.map { it.me != null }.distinctUntilChanged().collect { logged ->

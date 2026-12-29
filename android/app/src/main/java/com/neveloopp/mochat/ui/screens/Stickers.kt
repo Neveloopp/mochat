@@ -56,7 +56,7 @@ fun StickerThumb(file: File, modifier: Modifier) {
 }
 
 @Composable
-fun StickerSheet(onDismiss: () -> Unit, onWrite: (File) -> Unit, onSend: (File, String) -> Unit) {
+fun StickerSheet(onDismiss: () -> Unit, onWrite: (File) -> Unit, onPack: (String, List<File>) -> Unit, onSend: (File, String) -> Unit) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     var version by remember { mutableIntStateOf(0) }
@@ -108,6 +108,7 @@ fun StickerSheet(onDismiss: () -> Unit, onWrite: (File) -> Unit, onSend: (File, 
             if (stickers.isEmpty()) item(span = { GridItemSpan(maxLineSpan) }) { Text("Aún no hay stickers aquí", color = Ink.Soft) }
         }
         Spacer(Modifier.height(12.dp))
+        if (stickers.isNotEmpty()) PillButton("Enviar pack «$pack»", Modifier.fillMaxWidth(), primary = false) { onPack(pack, stickers); onDismiss() }
         if (naming) Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
             Field(name, { name = it.take(24) }, "Nombre del pack", Modifier.weight(1f))
             CircleButton(Icons.Rounded.Check, "Crear", filled = true, size = 52.dp) { Stickers.create(context, name); name = ""; naming = false; version++ }

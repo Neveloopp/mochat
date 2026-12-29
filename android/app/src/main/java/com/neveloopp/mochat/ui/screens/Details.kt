@@ -170,7 +170,18 @@ private fun GroupInfo(repository: Repository, navigator: Navigator, conversation
     val pick = rememberPhotoPicker(repository) { repository.updateGroup(chat.id, JSONObject().put("avatar", it)) }
 
     Page(chat.color, navigator) {
-        Portrait(chat.title, chat.color, chat.avatar, if (admin) pick else null)
+        val canEdit = admin || chat.rule("edit") == "all"
+        Cover(repository, chat.banner) { Portrait(chat.title, chat.color, chat.avatar, if (canEdit) pick else null) }
+        if (canEdit) GroupBanner(repository, chat)
+        if (admin) InviteSection(repository, chat.id)
+        if (admin) Group(title = "Permisos") {
+            listOf("send" to "Solo admins escriben", "edit" to "Solo admins editan la info", "add" to "Solo admins añaden miembros", "approve" to "Aprobar a quien entra por enlace").forEach { (key, label) ->
+                val on = chat.rule(key) == "admins"
+                Entry(label, trailing = {
+                    AppSwitch(on) { scope.attempt(repository) { repository.updateGroup(chat.id, JSONObject().put("settings", JSONObject().put(key, if (on) "all" else "admins"))) } }
+                })
+            }
+        }
         Text(chat.title, style = MaterialTheme.typography.headlineMedium)
         if (chat.about.isNotEmpty()) Text(chat.about, color = Ink.Soft)
         Flags(repository, conversation)

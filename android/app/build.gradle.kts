@@ -14,8 +14,8 @@ android {
         applicationId = "com.neveloopp.mochat"
         minSdk = 28
         targetSdk = 36
-        versionCode = 23
-        versionName = "1.20.0-beta"
+        versionCode = 30
+        versionName = "1.27.0-beta"
         buildConfigField("String", "SERVER_URL", "\"${System.getenv("MOCHAT_SERVER_URL") ?: ""}\"")
         ndk { abiFilters += listOf("arm64-v8a", "armeabi-v7a", "x86_64") }
     }
@@ -37,6 +37,7 @@ android {
 kotlin { compilerOptions { jvmTarget.set(JvmTarget.JVM_21) } }
 
 dependencies {
+    implementation("io.getstream:stream-webrtc-android:1.3.8")
     implementation("androidx.media3:media3-transformer:1.8.0")
     implementation("androidx.media3:media3-effect:1.8.0")
     implementation("androidx.media3:media3-common:1.8.0")

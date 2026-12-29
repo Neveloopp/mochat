@@ -16,6 +16,10 @@ const envelope = row => ({
 })
 
 export function enqueue(recipient, sender, chatId, messageId, kind, body, at = Date.now()) {
+  if (kind === 0 && isBot(recipient)) {
+    if (body.includes('"type":"system"')) bots(recipient, sender, chatId, { system: JSON.parse(body).content })
+    return
+  }
   const result = run(
     'INSERT OR IGNORE INTO queue(recipient, sender, chat_id, message_id, kind, body, created_at) VALUES(?,?,?,?,?,?,?)',
     recipient, sender, chatId, messageId, kind, body, at,
@@ -68,7 +72,7 @@ const handlers = {
       for (const item of accepted) enqueue(item.to, userId, chatId, id, item.kind, item.body, at)
     })
     for (const item of envelopes) {
-      if (item.kind === 0 && item.to !== userId && members.has(item.to) && isBot(item.to) && item.body?.length <= 200_000) bots(item.to, userId, chatId, (body => ({ id, ...(body.enc ? { sealed: body.enc } : { message: body }) }))(JSON.parse(item.body)))
+      if ([0, 2, 3].includes(item.kind) && item.to !== userId && members.has(item.to) && isBot(item.to) && item.body?.length <= 200_000) bots(item.to, userId, chatId, item.kind ? { id, signal: { kind: item.kind, body: item.body } } : (body => ({ id, ...(body.enc ? { sealed: body.enc } : { message: body }) }))(JSON.parse(item.body)))
     }
     push(userId, { op: 'sent', id, at })
   },

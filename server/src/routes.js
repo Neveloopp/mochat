@@ -1,3 +1,4 @@
+import { randomBytes as newCode } from 'node:crypto'
 import { saveUserKey, botKey } from './bots.js'
 import { createReadStream, createWriteStream } from 'node:fs'
 import { unlink } from 'node:fs/promises'
@@ -22,7 +23,7 @@ function chatView(chatId) {
   const members = all('SELECT u.*, m.role FROM members m JOIN users u ON u.id = m.user_id WHERE m.chat_id = ? ORDER BY u.name', chatId)
   return {
     id: chat.id, type: chat.type, title: chat.title, about: chat.about, avatar: chat.avatar,
-    color: chat.color, createdAt: chat.created_at,
+    color: chat.color, createdAt: chat.created_at, banner: chat.banner, settings: JSON.parse(chat.settings),
     members: members.map(row => ({ ...publicUser(row), role: row.role })),
   }
 }
@@ -45,6 +46,13 @@ function membership(chatId, userId) {
   const row = one('SELECT m.role, c.type FROM members m JOIN chats c ON c.id = m.chat_id WHERE m.chat_id = ? AND m.user_id = ?', chatId, userId)
   ensure(row, 'Chat no encontrado', 404)
   return row
+}
+
+// Entra por enlace o solicitud aprobada: lo añade un administrador del grupo.
+function admit(chatId, userId) {
+  const actor = one("SELECT user_id AS id FROM members WHERE chat_id = ? AND role <> 'member' LIMIT 1", chatId)
+  ensure(actor, 'El grupo no tiene administradores', 403)
+  routes.find(route => route[0] === 'POST' && route[1] === '/api/chats/:id/members')[3]({ user: actor, params: { id: chatId }, body: { userId } })
 }
 
 function adminOf(chatId, userId) {
@@ -82,6 +90,34 @@ function removeMember(chatId, userId, actorId) {
 }
 
 export const routes = [
+  ['POST', '/api/chats/:id/invite', true, ({ user, params, body }) => {
+    adminOf(params.id, user.id)
+    let code = one('SELECT invite FROM chats WHERE id = ?', params.id).invite
+    if (!code || body?.revoke) run('UPDATE chats SET invite = ? WHERE id = ?', code = newCode(18).toString('base64url'), params.id)
+    return { code }
+  }],
+  ['POST', '/api/join', true, ({ user, body }) => {
+    const chat = one("SELECT id, settings FROM chats WHERE invite = ? AND type = 'group'", String(body.code || ''))
+    ensure(chat, 'El enlace ya no es válido', 404)
+    if (one('SELECT 1 FROM members WHERE chat_id = ? AND user_id = ?', chat.id, user.id)) return { status: 'member', chatId: chat.id }
+    if (JSON.parse(chat.settings).approve === 'admins') {
+      run('INSERT OR IGNORE INTO join_requests VALUES(?,?)', chat.id, user.id)
+      return { status: 'pending', chatId: chat.id }
+    }
+    admit(chat.id, user.id)
+    return { status: 'joined', chatId: chat.id }
+  }],
+  ['GET', '/api/chats/:id/requests', true, ({ user, params }) => {
+    adminOf(params.id, user.id)
+    return { requests: all('SELECT u.id, u.name, u.username FROM join_requests j JOIN users u ON u.id = j.user_id WHERE j.chat_id = ?', params.id) }
+  }],
+  ['POST', '/api/chats/:id/requests', true, ({ user, params, body }) => {
+    adminOf(params.id, user.id)
+    const found = run('DELETE FROM join_requests WHERE chat_id = ? AND user_id = ?', params.id, String(body.userId))
+    ensure(found.changes, 'No hay solicitud', 404)
+    if (body.accept) admit(params.id, body.userId)
+    return {}
+  }],
   ['POST', '/api/botkey', true, ({ user, body }) => { saveUserKey(user.id, text(body.publicKey, 1, 200, 'publicKey')); return {} }],
   ['GET', '/api/bots/:id/key', true, ({ params }) => ({ publicKey: botKey(params.id) })],
   ['POST', '/api/register', false, async ({ body }) => {
@@ -209,18 +245,23 @@ export const routes = [
     return view
   }],
   ['PATCH', '/api/chats/:id', true, ({ user, params, body }) => {
-    adminOf(params.id, user.id)
     const chat = one('SELECT * FROM chats WHERE id = ?', params.id)
+    const rules = JSON.parse(chat?.settings || '{}')
+    if (chat?.type === 'group' && rules.edit === 'all' && body.settings === undefined) ensure(membersOf(params.id).includes(user.id), 'No estás en el grupo', 403)
+    else adminOf(params.id, user.id)
+    for (const key of ['send', 'edit', 'add', 'approve']) if (['all', 'admins'].includes(body.settings?.[key])) rules[key] = body.settings[key]
+    const banner = body.banner === undefined ? chat.banner : text(body.banner, 0, 900, 'Banner')
     const title = body.title === undefined ? chat.title : text(body.title, 1, 60, 'Nombre del grupo')
     const about = body.about === undefined ? chat.about : text(body.about, 0, 200, 'Descripción')
     const avatar = body.avatar === undefined ? chat.avatar : avatarValue(body.avatar)
-    run('UPDATE chats SET title = ?, about = ?, avatar = ? WHERE id = ?', title, about, avatar, params.id)
+    run('UPDATE chats SET title = ?, about = ?, avatar = ?, banner = ?, settings = ? WHERE id = ?', title, about, avatar, banner, JSON.stringify(rules), params.id)
     const view = broadcastChat(params.id)
     system(params.id, membersOf(params.id), user.id, { event: 'updated', title })
     return view
   }],
   ['POST', '/api/chats/:id/members', true, ({ user, params, body }) => {
-    adminOf(params.id, user.id)
+    if (JSON.parse(one('SELECT settings FROM chats WHERE id = ?', params.id)?.settings || '{}').add === 'all') ensure(membersOf(params.id).includes(user.id), 'No estás en el grupo', 403)
+    else adminOf(params.id, user.id)
     ensure(userById(body.userId), 'Usuario no encontrado', 404)
     ensure(membersOf(params.id).length < 256, 'El grupo está lleno')
     const added = run("INSERT OR IGNORE INTO members VALUES(?,?,'member')", params.id, body.userId).changes
@@ -229,7 +270,8 @@ export const routes = [
     return view
   }],
   ['PATCH', '/api/chats/:id/members/:userId', true, ({ user, params, body }) => {
-    ensure(adminOf(params.id, user.id).role === 'owner', 'Solo quien creó el grupo puede cambiar roles', 403)
+    adminOf(params.id, user.id)
+    ensure(membership(params.id, params.userId).role !== 'owner', 'No se puede cambiar al creador del grupo', 403)
     ensure(params.userId !== user.id && ['admin', 'member'].includes(body.role), 'Rol no válido')
     run('UPDATE members SET role = ? WHERE chat_id = ? AND user_id = ?', body.role, params.id, params.userId)
     return broadcastChat(params.id)

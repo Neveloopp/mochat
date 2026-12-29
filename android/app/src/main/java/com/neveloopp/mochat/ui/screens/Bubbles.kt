@@ -71,7 +71,7 @@ fun Bubble(
     val scope = rememberCoroutineScope()
     val reply by rememberUpdatedState(onReply)
     val sticker = message.content.optBoolean("sticker")
-    val ink = if (sticker) Color.White else Ink.on(if (mine) Ink.Mine else Ink.Other)
+    val ink = if (sticker) Ink.White else Ink.on(if (mine) Ink.Mine else Ink.Other)
     val soft = if (sticker) Ink.Soft else ink.copy(alpha = 0.6f)
     val corner = Ink.Corner.dp
     val small = 7.dp
@@ -105,7 +105,7 @@ fun Bubble(
             },
             horizontalAlignment = if (mine) Alignment.End else Alignment.Start,
         ) {
-            message.content.optJSONObject("preview")?.let { LinkCard(it, Color.White) }
+            message.content.optJSONObject("preview")?.let { LinkCard(it, Ink.White) }
             Column(
                 Modifier.widthIn(max = 300.dp).press3D(maxTilt = 3f, pressedScale = 0.98f).clip(shape)
                     .background(if (sticker) Color.Transparent else if (mine) Ink.Mine else Ink.Other)
@@ -123,8 +123,9 @@ fun Bubble(
                     }
                 }
                 when (message.type) {
+                    Type.STICKER -> Sticker(repository, message.content, message.senderId == repository.me, onMenu)
                     Type.TEXT -> Text(rich(message.content.optString("text")), color = ink, style = MaterialTheme.typography.bodyLarge)
-                    Type.IMAGE -> if (message.content.optBoolean("sticker")) Sticker(repository, message.content, message.senderId == repository.me, onMenu) else if (message.content.optBoolean("once")) Once(repository, message.content, message.senderId == repository.me, ink, onMenu) else if (message.content.has("items")) Album(repository, message.content, ink, onMenu) else Picture(repository, message.content, ink, onMenu)
+                    Type.IMAGE -> if (message.content.has("pack")) PackCard(repository, message.content, ink) else if (message.content.optBoolean("sticker")) Sticker(repository, message.content, message.senderId == repository.me, onMenu) else if (message.content.optBoolean("once")) Once(repository, message.content, message.senderId == repository.me, ink, onMenu) else if (message.content.has("items")) Album(repository, message.content, ink, onMenu) else Picture(repository, message.content, ink, onMenu)
                     Type.FILE -> if (message.content.optString("mime").startsWith("audio/")) Music(repository, message.content, ink, onMenu)
                         else if (message.content.optString("mime").startsWith("video/")) Clip(repository, message.content, ink, onMenu)
                         else Document(repository, message.content, ink, soft, onMenu)
@@ -252,6 +253,35 @@ private fun Album(repository: Repository, content: org.json.JSONObject, ink: Col
 }
 
 @Composable
+private fun StickerActions(source: File, picture: android.graphics.Bitmap?, onClose: () -> Unit) {
+    val context = LocalContext.current
+    val store = com.neveloopp.mochat.data.Stickers
+    var favorite by remember { mutableStateOf(store.isFavorite(context, store.stored(context, source))) }
+    var packs by remember { mutableStateOf(false) }
+    val create = androidx.activity.compose.rememberLauncherForActivityResult(androidx.activity.result.contract.ActivityResultContracts.PickVisualMedia()) { uri ->
+        if (uri != null) runCatching { store.add(context, store.LOOSE, uri) }
+        onClose()
+    }
+    fun done(text: String) = android.widget.Toast.makeText(context, text, android.widget.Toast.LENGTH_SHORT).show()
+    com.neveloopp.mochat.ui.kit.Sheet(onClose) {
+        picture?.let { Image(it.asImageBitmap(), "Sticker", Modifier.fillMaxWidth().height(180.dp).padding(bottom = 12.dp), contentScale = ContentScale.Fit) }
+        com.neveloopp.mochat.ui.kit.Group {
+            com.neveloopp.mochat.ui.kit.Entry(if (favorite) "Quitar de favoritos" else "Añadir a favoritos") {
+                if (favorite) store.toggle(context, store.stored(context, source)) else store.keep(context, source)
+                favorite = !favorite
+            }
+            com.neveloopp.mochat.ui.kit.Entry("Añadir a un paquete de stickers") { packs = !packs }
+            if (packs) store.packs(context).filter { it != store.FAVORITES }.forEach { pack ->
+                com.neveloopp.mochat.ui.kit.Entry("    $pack") { store.receive(context, pack, source); done("Añadido a $pack"); onClose() }
+            }
+            com.neveloopp.mochat.ui.kit.Entry("Crear el tuyo") {
+                create.launch(androidx.activity.result.PickVisualMediaRequest(androidx.activity.result.contract.ActivityResultContracts.PickVisualMedia.ImageOnly))
+            }
+        }
+    }
+}
+
+@Composable
 private fun Sticker(repository: Repository, content: org.json.JSONObject, mine: Boolean, onMenu: () -> Unit) {
     val context = LocalContext.current
     val id = content.optString("blobId")
@@ -268,12 +298,9 @@ private fun Sticker(repository: Repository, content: org.json.JSONObject, mine: 
         Text(rich(it), Modifier.clip(RoundedCornerShape(18.dp)).background(if (mine) Ink.Primary else Ink.FieldFocused).padding(horizontal = 14.dp, vertical = 9.dp),
             color = if (mine) Ink.Black else Ink.White, style = MaterialTheme.typography.bodyLarge)
     }
-    Box(Modifier.size(150.dp).tap(onLongClick = onMenu) {
-        file?.let {
-            com.neveloopp.mochat.data.Stickers.keep(context, it)
-            android.widget.Toast.makeText(context, "Sticker guardado en favoritos", android.widget.Toast.LENGTH_SHORT).show()
-        }
-    }) {
+    var sheet by remember { mutableStateOf(false) }
+    file?.let { if (sheet) StickerActions(it, picture) { sheet = false } }
+    Box(Modifier.size(150.dp).tap(onLongClick = onMenu) { sheet = file != null }) {
         val ready = picture
         if (ready == null) Box(Modifier.fillMaxSize().clip(RoundedCornerShape(20.dp)).shimmer())
         else Image(ready.asImageBitmap(), "Sticker", Modifier.fillMaxSize(), contentScale = ContentScale.Fit)
@@ -384,6 +411,26 @@ private fun Clip(repository: Repository, content: org.json.JSONObject, ink: Colo
         Text(if (loading) "Cargando…" else "▶", Modifier.clip(CircleShape).background(Color.Black.copy(alpha = 0.55f)).padding(horizontal = 18.dp, vertical = 10.dp), color = Color.White, style = MaterialTheme.typography.titleLarge)
     }
     content.optString("caption").takeIf { it.isNotBlank() }?.let { Text(rich(it), color = ink, style = MaterialTheme.typography.bodyLarge) }
+}
+
+@Composable
+private fun PackCard(repository: Repository, content: org.json.JSONObject, ink: Color) {
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    var busy by remember { mutableStateOf(false) }
+    val items = content.getJSONArray("items")
+    Column(Modifier.width(230.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Text("Pack «${content.optString("pack")}» · ${items.length()} stickers", color = ink, style = MaterialTheme.typography.titleSmall)
+        com.neveloopp.mochat.ui.kit.PillButton(if (busy) "Guardando…" else "Añadir pack", Modifier.fillMaxWidth(), primary = false, enabled = !busy) {
+            scope.attempt(repository) {
+                busy = true
+                try {
+                    for (i in 0 until minOf(items.length(), 30)) com.neveloopp.mochat.data.Stickers.receive(context, content.optString("pack"), repository.attachments.fetch(items.getJSONObject(i)))
+                    android.widget.Toast.makeText(context, "Pack añadido", android.widget.Toast.LENGTH_SHORT).show()
+                } finally { busy = false }
+            }
+        }
+    }
 }
 
 @Composable

@@ -3,10 +3,10 @@ import { WebSocketServer } from 'ws'
 import { one, dataDir } from './db.js'
 import { appendFileSync, existsSync, statSync } from 'node:fs'
 import { join } from 'node:path'
-import { digest, HttpError } from './util.js'
+import { digest, HttpError, ensure } from './util.js'
 import { attach, heartbeat } from './hub.js'
 import { routes } from './routes.js'
-import { botApi } from './bots.js'
+import { botApi, botFromToken } from './bots.js'
 
 const port = Number(process.env.SERVER_PORT || process.env.PORT || 3000)
 const attempts = new Map()
@@ -63,6 +63,33 @@ const server = createServer(async (request, response) => {
   }
   try {
     const url = new URL(request.url, 'http://local')
+    const media = url.pathname.match(/^\/bot\/([^/]+)\/(upload|download|setKeys|addPreKeys|getKeys)(?:\/([A-Za-z0-9-]+))?$/)
+    if (media) {
+      const user = { id: botFromToken(media[1]) }
+      const [method, path] = { upload: ['POST', '/api/blobs'], download: ['GET', '/api/blobs/:id'], setKeys: ['PUT', '/api/keys'], addPreKeys: ['POST', '/api/keys/prekeys'], getKeys: ['GET', '/api/keys/:id'] }[media[2]]
+      ensure(request.method === (media[2] === 'download' ? 'GET' : 'POST'), 'Método no permitido', 405)
+      const body = ['setKeys', 'addPreKeys', 'getKeys'].includes(media[2]) ? await readJson(request) : {}
+      const result = await routes.find(route => route[0] === method && route[1] === path)[3]({ user, request, response, body, params: { id: media[2] === 'getKeys' ? body.userId : media[3] } })
+      if (!response.headersSent) reply(200, { ok: true, result })
+      return
+    }
+    const admin = url.pathname.match(/^\/bot\/([^/]+)\/(updateParticipant|updateGroup|inviteCode|joinRequests|answerRequest|joinGroup)$/)
+    if (admin && request.method === 'POST') {
+      const user = { id: botFromToken(admin[1]) }
+      const body = await readJson(request)
+      const extra = { inviteCode: ['POST', '/api/chats/:id/invite'], joinRequests: ['GET', '/api/chats/:id/requests'], answerRequest: ['POST', '/api/chats/:id/requests'], joinGroup: ['POST', '/api/join'] }[admin[2]]
+      if (extra) {
+        const result = await routes.find(route => route[0] === extra[0] && route[1] === extra[1])[3]({ user, request, response, body, params: { id: body.chatId } })
+        return reply(200, { ok: true, result })
+      }
+      const [method, path, data] = admin[2] === 'updateGroup' ? ['PATCH', '/api/chats/:id', body]
+        : body.action === 'add' ? ['POST', '/api/chats/:id/members', { userId: body.userId }]
+        : body.action === 'remove' ? ['DELETE', '/api/chats/:id/members/:userId', {}]
+        : ['PATCH', '/api/chats/:id/members/:userId', { role: body.action === 'promote' ? 'admin' : 'member' }]
+      ensure(admin[2] === 'updateGroup' || ['add', 'remove', 'promote', 'demote'].includes(body.action), 'action')
+      await routes.find(route => route[0] === method && route[1] === path)[3]({ user, request, response, body: data, params: { id: body.chatId, userId: body.userId } })
+      return reply(200, { ok: true, result: true })
+    }
     if (url.pathname.startsWith('/bot/') && request.method === 'POST') {
       return reply(200, { ok: true, result: await botApi(url.pathname, await readJson(request)) })
     }

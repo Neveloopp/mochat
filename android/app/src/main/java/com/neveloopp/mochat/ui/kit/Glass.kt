@@ -1,5 +1,6 @@
 package com.neveloopp.mochat.ui.kit
 
+import com.neveloopp.mochat.ui.theme.Ink
 import androidx.compose.ui.graphics.asComposeRenderEffect
 import android.os.Build
 import androidx.compose.runtime.*
@@ -36,7 +37,7 @@ fun Modifier.backdropSource(backdrop: Backdrop): Modifier = this
         drawLayer(backdrop.layer)
     }
 
-fun Modifier.glass(backdrop: Backdrop, tint: Color = Color(0xFF141416), liquid: Boolean = false): Modifier = composed {
+fun Modifier.glass(backdrop: Backdrop, tint: Color = Ink.Field, liquid: Boolean = false): Modifier = composed {
     val blurred = rememberGraphicsLayer()
     var position by remember { mutableStateOf(Offset.Zero) }
     val canBlur = Build.VERSION.SDK_INT >= Build.VERSION_CODES.S
@@ -55,7 +56,7 @@ fun Modifier.glass(backdrop: Backdrop, tint: Color = Color(0xFF141416), liquid: 
                     android.graphics.RenderEffect.createBlurEffect(soft, soft, android.graphics.Shader.TileMode.CLAMP),
                 ).asComposeRenderEffect()
                 blurred.record {
-                    drawRect(Color.Black)
+                    drawRect(Ink.Black)
                     translate(backdrop.origin.x - position.x, backdrop.origin.y - position.y) { drawLayer(backdrop.layer) }
                 }
                 drawLayer(blurred)
@@ -66,7 +67,7 @@ fun Modifier.glass(backdrop: Backdrop, tint: Color = Color(0xFF141416), liquid: 
                 val radius = 24.dp.toPx()
                 blurred.renderEffect = BlurEffect(radius, radius, TileMode.Clamp)
                 blurred.record {
-                    drawRect(Color.Black)
+                    drawRect(Ink.Black)
                     translate(backdrop.origin.x - position.x, backdrop.origin.y - position.y) {
                         drawLayer(backdrop.layer)
                     }

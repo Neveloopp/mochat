@@ -21,7 +21,7 @@ fun Modifier.shimmer(base: Color = Ink.Field): Modifier = composed {
         .animateFloat(-1f, 2f, infiniteRepeatable(tween(1200, easing = LinearEasing)), label = "x")
     drawBehind {
         drawRect(base)
-        val glow = listOf(Color.Transparent, Color.White.copy(alpha = 0.12f), Color.Transparent)
+        val glow = listOf(Color.Transparent, Ink.White.copy(alpha = 0.12f), Color.Transparent)
         drawRect(Brush.linearGradient(glow, Offset(size.width * (move - 0.6f), 0f), Offset(size.width * (move + 0.6f), size.height)))
     }
 }

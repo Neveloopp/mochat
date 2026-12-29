@@ -1,5 +1,6 @@
 package com.neveloopp.mochat.ui.screens
 
+import com.neveloopp.mochat.ui.theme.Ink
 import android.content.Context
 import android.graphics.Canvas as Board
 import android.graphics.Paint
@@ -110,7 +111,7 @@ fun Editor(uris: List<Uri>, onClose: () -> Unit, onSend: (List<Uri>, List<suspen
                 Row(Modifier.fillMaxWidth().height(36.dp), Arrangement.SpaceEvenly, Alignment.CenterVertically) {
                     Palette.forEach { option ->
                         val side by animateDpAsState(if (option == color) 34.dp else 24.dp, label = "dot")
-                        Box(Modifier.size(side).clip(CircleShape).background(Color(option)).border(2.dp, Color.White.copy(alpha = 0.6f), CircleShape).tap { color = option })
+                        Box(Modifier.size(side).clip(CircleShape).background(Color(option)).border(2.dp, Ink.White.copy(alpha = 0.6f), CircleShape).tap { color = option })
                     }
                 }
                 if (tool == 2) Field(label, { label = it.take(60) }, "Escribe y toca la foto")
@@ -154,16 +155,16 @@ fun Editor(uris: List<Uri>, onClose: () -> Unit, onSend: (List<Uri>, List<suspen
             CircleButton(Icons.AutoMirrored.Rounded.VolumeOff, "Silenciar", filled = muted[index].value) { muted[index].value = !muted[index].value }
             androidx.compose.material3.RangeSlider(ranges[index].value, { if (it.endInclusive - it.start > 0.02f) ranges[index].value = it }, Modifier.weight(1f))
             val range = ranges[index].value
-            androidx.compose.material3.Text("${((range.endInclusive - range.start) * lengths[index] / 1000).toInt()} s", color = Color.White)
+            androidx.compose.material3.Text("${((range.endInclusive - range.start) * lengths[index] / 1000).toInt()} s", color = Ink.White)
         }
-        if (sending) androidx.compose.material3.Text("Procesando…", Modifier.align(Alignment.CenterHorizontally).shimmer(Color.Transparent), color = Color.White)
+        if (sending) androidx.compose.material3.Text("Procesando…", Modifier.align(Alignment.CenterHorizontally).shimmer(Color.Transparent), color = Ink.White)
         if (uris.size > 1) Row(Modifier.fillMaxWidth().height(60.dp).horizontalScroll(rememberScrollState()), Arrangement.spacedBy(8.dp), Alignment.CenterVertically) {
             pictures?.forEachIndexed { i, picture ->
                 val side by animateDpAsState(if (i == index) 58.dp else 46.dp, label = "thumb")
                 Image(
                     picture.asImageBitmap(), null, contentScale = ContentScale.Crop,
                     modifier = Modifier.size(side).clip(RoundedCornerShape(14.dp))
-                        .then(if (i == index) Modifier.border(2.dp, Color.White, RoundedCornerShape(14.dp)) else Modifier).tap { index = i },
+                        .then(if (i == index) Modifier.border(2.dp, Ink.White, RoundedCornerShape(14.dp)) else Modifier).tap { index = i },
                 )
             }
         }

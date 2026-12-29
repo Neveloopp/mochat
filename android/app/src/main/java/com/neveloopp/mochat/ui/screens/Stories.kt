@@ -1,5 +1,6 @@
 package com.neveloopp.mochat.ui.screens
 
+import com.neveloopp.mochat.ui.theme.Ink
 import android.net.Uri
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.PickVisualMediaRequest
@@ -112,8 +113,8 @@ private fun Viewer(repository: Repository, name: String, items: List<Message>, o
             Column(Modifier.align(Alignment.TopCenter).statusBarsPadding().padding(12.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                     items.indices.forEach { i ->
-                        Box(Modifier.weight(1f).height(3.dp).clip(CircleShape).background(Color.White.copy(alpha = 0.25f))) {
-                            Box(Modifier.fillMaxHeight().fillMaxWidth(if (i < index) 1f else if (i == index) progress.value else 0f).background(Color.White))
+                        Box(Modifier.weight(1f).height(3.dp).clip(CircleShape).background(Ink.White.copy(alpha = 0.25f))) {
+                            Box(Modifier.fillMaxHeight().fillMaxWidth(if (i < index) 1f else if (i == index) progress.value else 0f).background(Ink.White))
                         }
                     }
                 }

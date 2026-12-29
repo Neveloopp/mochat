@@ -30,6 +30,8 @@ class MainActivity : ComponentActivity() {
         val links = object : UriHandler {
             override fun openUri(uri: String) {
                 if (!uri.startsWith("http")) return
+                val server = repository.session.value.server.trimEnd('/')
+                if (uri.startsWith("$server/join/")) return repository.join(uri.substringAfter("/join/"))
                 val tab = Intent(Intent.ACTION_VIEW, Uri.parse(uri))
                 tab.putExtras(Bundle().apply { putBinder("android.support.customtabs.extra.SESSION", null) })
                 runCatching { startActivity(tab) }

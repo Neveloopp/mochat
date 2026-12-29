@@ -87,6 +87,9 @@ object Ink {
     fun load(context: android.content.Context) {
         prefs = context.getSharedPreferences("ui", android.content.Context.MODE_PRIVATE)
         reload(context)
+        Mode = prefs?.getInt("mode", 0) ?: 0
+        systemDark = context.resources.configuration.uiMode and android.content.res.Configuration.UI_MODE_NIGHT_MASK != android.content.res.Configuration.UI_MODE_NIGHT_NO
+        Light = Mode == 2 || (Mode == 0 && !systemDark)
         val unsafe = prefs?.getBoolean("pending", false) == true || prefs?.getBoolean("safe3", false) != true
         prefs?.edit()?.putBoolean("safe3", true)?.putBoolean("pending", false)?.apply()
         val chosen = if (unsafe) null else prefs?.getString("name", null)
@@ -114,6 +117,22 @@ object Ink {
         Mine = look.mine?.let { Color(it) } ?: Primary
         Other = look.other?.let { Color(it) } ?: FieldFocused
         Corner = look.corner
+        White = Color.White
+        if (Light) {
+            // Version clara de cualquier tema: mismos tonos de acento, oscurecidos hasta que se lean.
+            var accent = look.accent.toInt()
+            while (androidx.core.graphics.ColorUtils.calculateContrast(accent, -1) < 4.5) accent = androidx.core.graphics.ColorUtils.blendARGB(accent, android.graphics.Color.BLACK, 0.12f)
+            White = Color(0xFF121216)
+            Black = Color(0xFFFFFFFF)
+            Field = Color(0xFFF0F0F4)
+            FieldFocused = Color(0xFFE7E7ED)
+            Cluster = Color(0xFFDEDEE6)
+            Sheet = Color(0xFFF7F7FA)
+            Soft = Color(0xFF5C5C66)
+            Primary = Color(accent)
+            Mine = Primary
+            Other = Field
+        }
         Dim = look.dim
         LiquidBlur = (look.glass?.optDouble("blur", 7.0) ?: 7.0).toFloat().coerceIn(0.1f, 40f)
         val problems = mutableListOf<String>()
@@ -143,8 +162,26 @@ object Ink {
         prefs?.edit()?.putString("name", Looks[selected].folder?.name ?: Looks[selected].name)?.apply()
     }
 
-    val White = Color.White
-    val Highlight = Color.White.copy(alpha = 0.1f)
+    var White by mutableStateOf(Color.White)
+    var Light by mutableStateOf(false)
+    var Mode by mutableIntStateOf(0)
+    private var systemDark = true
+
+    fun refresh(dark: Boolean) {
+        systemDark = dark
+        val light = Mode == 2 || (Mode == 0 && !dark)
+        if (light != Light) {
+            Light = light
+            use(selected)
+        }
+    }
+
+    fun chooseMode(value: Int) {
+        Mode = value
+        prefs?.edit()?.putInt("mode", value)?.apply()
+        refresh(systemDark)
+    }
+    val Highlight get() = White.copy(alpha = 0.1f)
     val Online = Color(0xFF7CE38B)
     val Amber = Color(0xFFF5D547)
     val Danger = Color(0xFFFF6B6B)
@@ -215,6 +252,18 @@ private fun scheme() = darkColorScheme(
 
 @Composable
 fun MochatTheme(content: @Composable () -> Unit) =
+    run {
+        val systemDark = androidx.compose.foundation.isSystemInDarkTheme()
+        androidx.compose.runtime.LaunchedEffect(systemDark) { Ink.refresh(systemDark) }
+        val view = androidx.compose.ui.platform.LocalView.current
+        androidx.compose.runtime.SideEffect {
+            val window = (view.context as? android.app.Activity)?.window ?: return@SideEffect
+            androidx.core.view.WindowCompat.getInsetsController(window, view).apply {
+                isAppearanceLightStatusBars = Ink.Light
+                isAppearanceLightNavigationBars = Ink.Light
+            }
+        }
+    }.let {
     MaterialTheme(colorScheme = scheme(), typography = Ink.Face?.let { face ->
         with(Type) {
             copy(displayLarge = displayLarge.copy(fontFamily = face), headlineMedium = headlineMedium.copy(fontFamily = face), titleLarge = titleLarge.copy(fontFamily = face),
@@ -224,4 +273,5 @@ fun MochatTheme(content: @Composable () -> Unit) =
         }
     } ?: Type) {
         CompositionLocalProvider(LocalContentColor provides Ink.White, content = content)
+    }
     }

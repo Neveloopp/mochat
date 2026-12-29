@@ -1,5 +1,6 @@
 package com.neveloopp.mochat.ui.screens
 
+import androidx.compose.material.icons.rounded.MoreVert
 import androidx.compose.material.icons.rounded.Notifications
 import androidx.compose.material.icons.rounded.Palette
 import com.neveloopp.mochat.ui.kit.themeShader
@@ -77,8 +78,9 @@ fun HomeScreen(repository: Repository, navigator: Navigator) {
                 enter = slideInVertically(Motion.NavSlide) { it } + fadeIn(),
                 exit = slideOutVertically(Motion.NavSlide) { it } + fadeOut(),
             ) {
-                shown?.let { item -> ResumeCard(repository.me, item, backdrop) { navigator.go("chat/${item.chat.id}") } }
+                shown?.let { }
             }
+            if (tab == 0) CircleButton(Icons.Rounded.Add, "Nuevo mensaje", Modifier.align(Alignment.End), filled = true, size = 58.dp) { tab = 2 }
             NavBar(icons, tab, backdrop, { tab = it })
         }
     }
@@ -138,17 +140,21 @@ private fun ChatsTab(repository: Repository, navigator: Navigator, conversations
         )
         LazyColumn(Modifier.fillMaxSize().statusBarsPadding(), contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = 180.dp)) {
             item {
-                Header(if (groupsOnly) "Grupos" else "Chats") {
-                    if (groupsOnly) {
-                        CircleButton(Icons.Rounded.Add, "Nuevo grupo") { navigator.go("group") }
-                        Spacer(Modifier.width(10.dp))
-                    }
-                    Avatar(me.name, me.color, me.avatar, 40.dp, Modifier.tap { navigator.go("profile") }, online = session.connected)
+                var menu by remember { mutableStateOf(false) }
+                Header(if (groupsOnly) "Grupos" else "Mochat") {
+                    CircleButton(Icons.Rounded.MoreVert, "Más opciones") { menu = true }
                 }
-                Field(query, { query = it }, "Buscar en tus chats", leading = Icons.Rounded.Search)
-                Spacer(Modifier.height(12.dp))
-                Chips(listOf("Todos", "No leídos", "Fijados"), filter, { filter = it })
-                Spacer(Modifier.height(10.dp))
+                if (menu) com.neveloopp.mochat.ui.kit.Sheet({ menu = false }) {
+                    com.neveloopp.mochat.ui.kit.Group {
+                        listOf("Todos los chats", "No leídos", "Fijados").forEachIndexed { i, label ->
+                            com.neveloopp.mochat.ui.kit.Entry(if (filter == i) "✓ $label" else label) { filter = i; menu = false }
+                        }
+                        com.neveloopp.mochat.ui.kit.Entry("Nuevo grupo", icon = Icons.Rounded.Add) { menu = false; navigator.go("group") }
+                        com.neveloopp.mochat.ui.kit.Entry("Mi perfil") { menu = false; navigator.go("profile") }
+                    }
+                }
+                Field(query, { query = it }, "Buscar chats", leading = Icons.Rounded.Search)
+                Spacer(Modifier.height(8.dp))
             }
             if (!groupsOnly && query.isEmpty()) item { StoriesRow(repository) }
             if (!groupsOnly && pinned.isNotEmpty() && query.isEmpty() && filter == 0) {
@@ -213,31 +219,33 @@ private val LocalRowMenu = androidx.compose.runtime.compositionLocalOf<() -> Uni
 private fun ChatRow(me: String, item: Conversation, typing: String?, onOpen: () -> Unit) {
     val chat = item.chat
     Row(
-        Modifier.fillMaxWidth().press3D(maxTilt = 3f).clip(RoundedCornerShape(24.dp)).tap(onLongClick = LocalRowMenu.current, onClick = onOpen).padding(vertical = 10.dp, horizontal = 6.dp),
+        Modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp)).tap(onLongClick = LocalRowMenu.current, onClick = onOpen).padding(vertical = 9.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Avatar(chat.name(me), chat.tint(me), chat.picture(me), 56.dp, online = !chat.isGroup && chat.peer(me)?.online == true)
-        Spacer(Modifier.width(14.dp))
-        Column(Modifier.weight(1f)) {
+        Spacer(Modifier.width(12.dp))
+        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(5.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Text(chat.name(me), style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false))
-                if (chat.peer(me)?.isBot == true && !chat.isGroup) Icon(Icons.Rounded.SmartToy, "Bot", tint = Ink.Amber, modifier = Modifier.padding(start = 4.dp).size(15.dp))
-                if (item.muted) Icon(Icons.Rounded.NotificationsOff, null, tint = Ink.Soft, modifier = Modifier.padding(start = 4.dp).size(14.dp))
-                if (item.pinned) Icon(Icons.Rounded.PushPin, null, tint = Ink.Soft, modifier = Modifier.padding(start = 4.dp).size(14.dp))
+                Row(Modifier.weight(1f), verticalAlignment = Alignment.CenterVertically) {
+                    Text(chat.name(me), color = Ink.White, style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false))
+                    if (chat.peer(me)?.isBot == true && !chat.isGroup) Icon(Icons.Rounded.SmartToy, "Bot", tint = Ink.Amber, modifier = Modifier.padding(start = 4.dp).size(15.dp))
+                    if (item.muted) Icon(Icons.Rounded.NotificationsOff, "Silenciado", tint = Ink.Soft, modifier = Modifier.padding(start = 4.dp).size(14.dp))
+                }
+                item.last?.let { Text(stamp(it.createdAt), Modifier.padding(start = 8.dp), style = MaterialTheme.typography.labelSmall, color = Ink.Soft) }
             }
-            val preview = item.last?.let { (if (it.senderId == me) "Tú: " else "") + it.preview() } ?: "Toca para escribir"
-            Text(
-                if (typing != null) "escribiendo…" else preview,
-                style = MaterialTheme.typography.bodyMedium,
-                color = if (typing != null) Ink.Online else Ink.Soft,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-            )
-        }
-        Spacer(Modifier.width(10.dp))
-        Column(horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(6.dp)) {
-            item.last?.let { Text(stamp(it.createdAt), style = MaterialTheme.typography.labelSmall, color = Ink.Soft) }
-            if (item.unread > 0) Badge(item.unread)
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                val preview = item.last?.let { (if (it.senderId == me) "Tú: " else "") + it.preview() } ?: "Toca para escribir"
+                Text(
+                    if (typing != null) "escribiendo…" else preview,
+                    Modifier.weight(1f),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = if (typing != null) Ink.Online else Ink.Soft,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+                if (item.unread > 0) Box(Modifier.padding(start = 8.dp)) { Badge(item.unread) }
+                else if (item.pinned) Icon(Icons.Rounded.PushPin, "Fijado", tint = Ink.Soft, modifier = Modifier.padding(start = 8.dp).size(15.dp))
+            }
         }
     }
 }

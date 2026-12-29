@@ -2,6 +2,11 @@
 
 package com.neveloopp.mochat.ui.screens
 
+import com.neveloopp.mochat.ui.kit.CircleButton
+import androidx.compose.material.icons.rounded.Call
+import androidx.compose.material.icons.rounded.Videocam
+import androidx.compose.material3.Icon
+import com.neveloopp.mochat.ui.kit.press3D
 import com.neveloopp.mochat.ui.kit.themeShader
 import com.neveloopp.mochat.ui.kit.shimmer
 import com.neveloopp.mochat.ui.kit.reveal
@@ -146,9 +151,10 @@ fun ChatScreen(repository: Repository, navigator: Navigator, chatId: String) {
         Column(Modifier.fillMaxSize().imePadding()) {
             Box(Modifier.weight(1f)) {
                 Box(Modifier.fillMaxSize().backdropSource(backdrop).background(Ink.Black)) {
+        if (Ink.Wallpaper == null) ChatPattern()
         Ink.Wallpaper?.let {
             androidx.compose.foundation.Image(it, null, Modifier.fillMaxSize(), contentScale = androidx.compose.ui.layout.ContentScale.Crop)
-            Box(Modifier.fillMaxSize().background(androidx.compose.ui.graphics.Color.Black.copy(alpha = Ink.Dim)))
+            Box(Modifier.fillMaxSize().background(Ink.Black.copy(alpha = Ink.Dim)))
         }
         Box(Modifier.fillMaxSize().themeShader("chat"))
                     Glow(Ink.tint(chat.tint(me)).copy(alpha = 0.6f), Ink.tint(chat.tint(me) + 2).copy(alpha = 0.4f))
@@ -187,7 +193,7 @@ fun ChatScreen(repository: Repository, navigator: Navigator, chatId: String) {
                                         onReply = { replyId = message.id },
                                         onMenu = { selected = message },
                                     )
-                                            BotUi(repository, message)
+                                            if (chat.members.any { it.id == message.senderId && it.isBot }) BotUi(repository, message)
                                         }
                                         if (mine) face()
                                     }
@@ -220,11 +226,20 @@ fun ChatScreen(repository: Repository, navigator: Navigator, chatId: String) {
                             Text(status, color = if (writer != null || peer?.online == true) Ink.Online else Ink.Soft, style = MaterialTheme.typography.labelMedium, maxLines = 1)
                         }
                     }
+                    chat.peer(me)?.takeIf { !chat.isGroup && !it.isBot }?.let { other ->
+                        val app = androidx.compose.ui.platform.LocalContext.current
+                        fun dial(video: Boolean) = app.startActivity(android.content.Intent(app, com.neveloopp.mochat.CallActivity::class.java)
+                            .putExtra("chat", chatId).putExtra("peer", other.id).putExtra("name", chat.name(me)).putExtra("video", video))
+                        CircleButton(androidx.compose.material.icons.Icons.Rounded.Videocam, "Videollamada", size = 40.dp) { dial(true) }
+                        Spacer(Modifier.width(6.dp))
+                        CircleButton(androidx.compose.material.icons.Icons.Rounded.Call, "Llamar", size = 40.dp) { dial(false) }
+                    }
                 }
             }
             val processing by repository.processing.collectAsStateWithLifecycle()
             if (chatId in processing) Text("Procesando vídeo, se enviará solo…", Modifier.padding(horizontal = 24.dp).clip(CircleShape).shimmer().padding(horizontal = 14.dp, vertical = 6.dp), color = Ink.White, style = MaterialTheme.typography.labelMedium)
-            Composer(
+            if (!chat.canWrite(repository.me)) Text("Solo los administradores pueden escribir", Modifier.fillMaxWidth().padding(16.dp), color = Ink.Soft, textAlign = androidx.compose.ui.text.style.TextAlign.Center)
+            else Composer(
                 context = context,
                 sticker = pendingSticker,
                 onStickerClear = { pendingSticker = null },
@@ -242,6 +257,7 @@ fun ChatScreen(repository: Repository, navigator: Navigator, chatId: String) {
                 onAttach = { attaching = true },
                 onSend = {
                     val text = draft.trim()
+                    com.neveloopp.mochat.Sfx.play("send")
                     val chosenSticker = pendingSticker
                     if (chosenSticker != null && editing == null) {
                         repository.sendSticker(chatId, chosenSticker, text, replyId)
@@ -267,27 +283,25 @@ fun ChatScreen(repository: Repository, navigator: Navigator, chatId: String) {
 
     if (attaching) {
         Sheet({ attaching = false }) {
-            Group {
-                Entry("Foto o vídeo", icon = Icons.Rounded.Image) {
-                    attaching = false
-                    photos.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageAndVideo))
-                }
-                Entry("Sticker", icon = Icons.Rounded.EmojiEmotions) {
-                    attaching = false
-                    stickerSheet = true
-                }
-                Entry("Archivo", icon = Icons.AutoMirrored.Rounded.InsertDriveFile) {
-                    attaching = false
-                    files.launch("*/*")
-                }
-                Entry("Encuesta", icon = Icons.Rounded.Poll) {
-                    attaching = false
-                    polling = true
+            val choices = listOf(
+                Triple("Galería", Icons.Rounded.Image, Color(0xFF1E88FF)) to { photos.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageAndVideo)) },
+                Triple("Documento", Icons.AutoMirrored.Rounded.InsertDriveFile, Color(0xFF8E6CFF)) to { files.launch("*/*") },
+                Triple("Sticker", Icons.Rounded.EmojiEmotions, Color(0xFF00C49A)) to { stickerSheet = true },
+                Triple("Encuesta", Icons.Rounded.Poll, Color(0xFFFFB300)) to { polling = true },
+            )
+            Row(Modifier.fillMaxWidth().padding(vertical = 12.dp), horizontalArrangement = Arrangement.SpaceEvenly) {
+                choices.forEachIndexed { i, (look, action) ->
+                    Column(Modifier.reveal(i).press3D().tap { attaching = false; action() }, horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Box(Modifier.size(width = 68.dp, height = 54.dp).clip(CircleShape).background(Ink.Field), contentAlignment = Alignment.Center) {
+                            Icon(look.second, look.first, tint = look.third)
+                        }
+                        Text(look.first, color = Ink.Soft, style = MaterialTheme.typography.labelMedium)
+                    }
                 }
             }
         }
     }
-    if (stickerSheet) StickerSheet({ stickerSheet = false }, { pendingSticker = it }) { file, text ->
+    if (stickerSheet) StickerSheet({ stickerSheet = false }, { pendingSticker = it }, { name, files -> repository.sendPack(chatId, name, files) }) { file, text ->
         repository.sendSticker(chatId, file, text, replyId)
         replyId = null
     }
@@ -297,7 +311,7 @@ fun ChatScreen(repository: Repository, navigator: Navigator, chatId: String) {
             message = message,
             mine = message.senderId == me,
             onDismiss = { selected = null },
-            onReact = { repository.toggleReaction(message, it) },
+            onReact = { com.neveloopp.mochat.Sfx.play("react"); repository.toggleReaction(message, it) },
             onReply = { replyId = message.id },
             onEdit = {
                 editing = message
@@ -424,6 +438,7 @@ private fun Composer(
                         }
                         else -> if (ContextCompat.checkSelfPermission(context, Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED) {
                             recording = recorder.start()
+                            if (recording) com.neveloopp.mochat.Sfx.play("record")
                         } else {
                             permission.launch(Manifest.permission.RECORD_AUDIO)
                         }
@@ -480,7 +495,7 @@ private fun MessageMenu(
             Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(bottom = 10.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 listOf("👍", "❤️", "😂", "😮", "😢", "🔥", "👎", "👏", "🙏", "🎉", "😍", "🤣", "😡", "🤔", "😎", "🥺", "💀", "👀", "💯", "✅", "🤝", "💔", "🫡", "🤡").forEachIndexed { index, emoji ->
                     Box(
-                        Modifier.reveal(index).size(48.dp).press3D(pressedScale = 0.8f).clip(CircleShape).background(Color.White.copy(alpha = 0.08f)).tap { done { onReact(emoji) } },
+                        Modifier.reveal(index).size(48.dp).press3D(pressedScale = 0.8f).clip(CircleShape).background(Ink.White.copy(alpha = 0.08f)).tap { done { onReact(emoji) } },
                         contentAlignment = Alignment.Center,
                     ) { Text(emoji, style = MaterialTheme.typography.headlineSmall) }
                 }
